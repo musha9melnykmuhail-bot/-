@@ -1,0 +1,1113 @@
+-- Thoriumlib UI Framework v1.6 (Animal Hospital: Anomalies Edition)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local VirtualUser = game:GetService("VirtualUser")
+
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+
+-- ScreenGui Setup
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ThoriumLibGui"
+ScreenGui.ResetOnSpawn = false
+
+local success, _ = pcall(function()
+    ScreenGui.Parent = game:GetService("CoreGui")
+end)
+if not success then
+    ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- Главное окно (680 x 440)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 680, 0, 440)
+MainFrame.Position = UDim2.new(0.5, -340, 0.5, -220)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(50, 50, 65)
+MainStroke.Thickness = 1
+MainStroke.Parent = MainFrame
+
+-- Кастомный перетаскиватель меню
+local dragging, dragInput, dragStart, startPos
+local function updateDrag(input)
+    local delta = input.Position - dragStart
+    MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+        
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+MainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        updateDrag(input)
+    end
+end)
+
+-- Переключение отображения по клавише INSERT
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.KeyCode == Enum.KeyCode.Insert then
+        MainFrame.Visible = not MainFrame.Visible
+    end
+end)
+
+-- Sidebar (Боковая панель)
+local Sidebar = Instance.new("Frame")
+Sidebar.Name = "Sidebar"
+Sidebar.Size = UDim2.new(0, 180, 1, 0)
+Sidebar.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = MainFrame
+
+local SidebarCorner = Instance.new("UICorner")
+SidebarCorner.CornerRadius = UDim.new(0, 10)
+SidebarCorner.Parent = Sidebar
+
+local Title = Instance.new("TextLabel")
+Title.Name = "Title"
+Title.Size = UDim2.new(1, 0, 0, 50)
+Title.BackgroundTransparency = 1
+Title.Text = "Thoriumlib <font color='#6C5CE7'>Anomalies</font>"
+Title.RichText = true
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 16
+Title.Font = Enum.Font.GothamBold
+Title.Parent = Sidebar
+
+-- Контейнер кнопок вкладок
+local TabContainer = Instance.new("Frame")
+TabContainer.Name = "TabContainer"
+TabContainer.Size = UDim2.new(1, -20, 1, -130)
+TabContainer.Position = UDim2.new(0, 10, 0, 55)
+TabContainer.BackgroundTransparency = 1
+TabContainer.Parent = Sidebar
+
+local TabListLayout = Instance.new("UIListLayout")
+TabListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+TabListLayout.Padding = UDim.new(0, 8)
+TabListLayout.Parent = TabContainer
+
+-- Контейнер контента
+local ContentArea = Instance.new("Frame")
+ContentArea.Name = "ContentArea"
+ContentArea.Size = UDim2.new(1, -200, 1, -20)
+ContentArea.Position = UDim2.new(0, 190, 0, 10)
+ContentArea.BackgroundTransparency = 1
+ContentArea.Parent = MainFrame
+
+-- Профиль игрока
+local ProfileBox = Instance.new("Frame")
+ProfileBox.Name = "ProfileBox"
+ProfileBox.Size = UDim2.new(1, -20, 0, 52)
+ProfileBox.Position = UDim2.new(0, 10, 1, -62)
+ProfileBox.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+ProfileBox.BorderSizePixel = 0
+ProfileBox.Parent = Sidebar
+
+local ProfileCorner = Instance.new("UICorner")
+ProfileCorner.CornerRadius = UDim.new(0, 8)
+ProfileCorner.Parent = ProfileBox
+
+local ProfileIcon = Instance.new("ImageLabel")
+ProfileIcon.Name = "Avatar"
+ProfileIcon.Size = UDim2.new(0, 36, 0, 36)
+ProfileIcon.Position = UDim2.new(0, 8, 0.5, -18)
+ProfileIcon.BackgroundTransparency = 1
+ProfileIcon.Image = Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
+ProfileIcon.Parent = ProfileBox
+
+local ProfileIconCorner = Instance.new("UICorner")
+ProfileIconCorner.CornerRadius = UDim.new(1, 0)
+ProfileIconCorner.Parent = ProfileIcon
+
+local NicknameLabel = Instance.new("TextLabel")
+NicknameLabel.Name = "Nickname"
+NicknameLabel.Size = UDim2.new(1, -52, 0, 18)
+NicknameLabel.Position = UDim2.new(0, 50, 0, 8)
+NicknameLabel.BackgroundTransparency = 1
+NicknameLabel.Text = LocalPlayer.Name
+NicknameLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
+NicknameLabel.TextSize = 13
+NicknameLabel.Font = Enum.Font.GothamSemibold
+NicknameLabel.TextXAlignment = Enum.TextXAlignment.Left
+NicknameLabel.Parent = ProfileBox
+
+local IDLabel = Instance.new("TextLabel")
+IDLabel.Name = "ID"
+IDLabel.Size = UDim2.new(1, -52, 0, 14)
+IDLabel.Position = UDim2.new(0, 50, 0, 26)
+IDLabel.BackgroundTransparency = 1
+IDLabel.Text = "ID: " .. LocalPlayer.UserId
+IDLabel.TextColor3 = Color3.fromRGB(130, 130, 145)
+IDLabel.TextSize = 11
+IDLabel.Font = Enum.Font.Gotham
+IDLabel.TextXAlignment = Enum.TextXAlignment.Left
+IDLabel.Parent = ProfileBox
+
+-- Система управления вкладками
+local tabs = {}
+
+local function createTab(name)
+    local page = Instance.new("ScrollingFrame")
+    page.Name = name .. "Page"
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 4
+    page.ScrollBarImageColor3 = Color3.fromRGB(108, 92, 231)
+    page.Visible = false
+    page.Parent = ContentArea
+
+    local pageLayout = Instance.new("UIListLayout")
+    pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    pageLayout.Padding = UDim.new(0, 10)
+    pageLayout.Parent = page
+
+    local pagePadding = Instance.new("UIPadding")
+    pagePadding.PaddingTop = UDim.new(0, 4)
+    pagePadding.PaddingLeft = UDim.new(0, 4)
+    pagePadding.PaddingRight = UDim.new(0, 8)
+    pagePadding.PaddingBottom = UDim.new(0, 10)
+    pagePadding.Parent = page
+
+    pageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        page.CanvasSize = UDim2.new(0, 0, 0, pageLayout.AbsoluteContentSize.Y + 20)
+    end)
+
+    local tabBtn = Instance.new("TextButton")
+    tabBtn.Name = name .. "Tab"
+    tabBtn.Size = UDim2.new(1, 0, 0, 32)
+    tabBtn.BackgroundColor3 = Color3.fromRGB(32, 32, 40)
+    tabBtn.BackgroundTransparency = 0.5
+    tabBtn.Text = "   " .. name
+    tabBtn.TextColor3 = Color3.fromRGB(160, 160, 175)
+    tabBtn.TextSize = 12
+    tabBtn.Font = Enum.Font.GothamMedium
+    tabBtn.TextXAlignment = Enum.TextXAlignment.Left
+    tabBtn.Parent = TabContainer
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 6)
+    btnCorner.Parent = tabBtn
+
+    local function selectTab()
+        for _, tabData in pairs(tabs) do
+            tabData.Page.Visible = false
+            TweenService:Create(tabData.Button, TweenInfo.new(0.2), {
+                BackgroundColor3 = Color3.fromRGB(32, 32, 40),
+                BackgroundTransparency = 0.5,
+                TextColor3 = Color3.fromRGB(160, 160, 175)
+            }):Play()
+        end
+        page.Visible = true
+        TweenService:Create(tabBtn, TweenInfo.new(0.2), {
+            BackgroundColor3 = Color3.fromRGB(108, 92, 231),
+            BackgroundTransparency = 0,
+            TextColor3 = Color3.fromRGB(255, 255, 255)
+        }):Play()
+    end
+
+    tabBtn.MouseButton1Click:Connect(selectTab)
+    table.insert(tabs, {Button = tabBtn, Page = page})
+
+    if #tabs == 1 then selectTab() end
+    return page
+end
+
+-- UI Элементы
+local function AddToggle(parent, text, default, callback)
+    local state = default or false
+    local toggleFrame = Instance.new("Frame")
+    toggleFrame.Size = UDim2.new(1, 0, 0, 42)
+    toggleFrame.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+    toggleFrame.Parent = parent
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = toggleFrame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -60, 1, 0)
+    label.Position = UDim2.new(0, 12, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(220, 220, 230)
+    label.TextSize = 13
+    label.Font = Enum.Font.GothamMedium
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = toggleFrame
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 40, 0, 22)
+    btn.Position = UDim2.new(1, -50, 0.5, -11)
+    btn.BackgroundColor3 = state and Color3.fromRGB(108, 92, 231) or Color3.fromRGB(45, 45, 55)
+    btn.Text = ""
+    btn.Parent = toggleFrame
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(1, 0)
+    btnCorner.Parent = btn
+
+    local circle = Instance.new("Frame")
+    circle.Size = UDim2.new(0, 16, 0, 16)
+    circle.Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+    circle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    circle.Parent = btn
+
+    local circleCorner = Instance.new("UICorner")
+    circleCorner.CornerRadius = UDim.new(1, 0)
+    circleCorner.Parent = circle
+
+    btn.MouseButton1Click:Connect(function()
+        state = not state
+        TweenService:Create(btn, TweenInfo.new(0.2), {
+            BackgroundColor3 = state and Color3.fromRGB(108, 92, 231) or Color3.fromRGB(45, 45, 55)
+        }):Play()
+        TweenService:Create(circle, TweenInfo.new(0.2), {
+            Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
+        }):Play()
+        task.spawn(callback, state)
+    end)
+end
+
+local function AddSlider(parent, text, min, max, default, callback)
+    local val = math.clamp(default or min, min, max)
+
+    local sliderFrame = Instance.new("Frame")
+    sliderFrame.Size = UDim2.new(1, 0, 0, 50)
+    sliderFrame.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+    sliderFrame.Parent = parent
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = sliderFrame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.7, 0, 0, 20)
+    label.Position = UDim2.new(0, 12, 0, 6)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(220, 220, 230)
+    label.TextSize = 13
+    label.Font = Enum.Font.GothamMedium
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = sliderFrame
+
+    local valLabel = Instance.new("TextLabel")
+    valLabel.Size = UDim2.new(0.3, -20, 0, 20)
+    valLabel.Position = UDim2.new(0.7, 0, 0, 6)
+    valLabel.BackgroundTransparency = 1
+    valLabel.Text = tostring(val)
+    valLabel.TextColor3 = Color3.fromRGB(160, 160, 175)
+    valLabel.TextSize = 12
+    valLabel.Font = Enum.Font.Gotham
+    valLabel.TextXAlignment = Enum.TextXAlignment.Right
+    valLabel.Parent = sliderFrame
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.new(1, -24, 0, 8)
+    track.Position = UDim2.new(0, 12, 1, -16)
+    track.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+    track.Parent = sliderFrame
+
+    local trackCorner = Instance.new("UICorner")
+    trackCorner.CornerRadius = UDim.new(1, 0)
+    trackCorner.Parent = track
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((val - min)/(max - min), 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(108, 92, 231)
+    fill.Parent = track
+
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(1, 0)
+    fillCorner.Parent = fill
+
+    local trigger = Instance.new("TextButton")
+    trigger.Size = UDim2.new(1, 0, 1, 0)
+    trigger.BackgroundTransparency = 1
+    trigger.Text = ""
+    trigger.Parent = sliderFrame
+
+    local dragging = false
+    local function updateInput(input)
+        local posX = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+        val = math.floor(min + (max - min) * posX)
+        valLabel.Text = tostring(val)
+        fill.Size = UDim2.new(posX, 0, 1, 0)
+        task.spawn(callback, val)
+    end
+
+    trigger.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            updateInput(input)
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            updateInput(input)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
+
+local function AddButton(parent, text, callback)
+    local btnFrame = Instance.new("Frame")
+    btnFrame.Size = UDim2.new(1, 0, 0, 40)
+    btnFrame.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+    btnFrame.Parent = parent
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = btnFrame
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(220, 220, 230)
+    btn.TextSize = 13
+    btn.Font = Enum.Font.GothamSemibold
+    btn.Parent = btnFrame
+
+    btn.MouseButton1Click:Connect(function()
+        TweenService:Create(btnFrame, TweenInfo.new(0.1), {BackgroundColor3 = Color3.fromRGB(108, 92, 231)}):Play()
+        task.wait(0.1)
+        TweenService:Create(btnFrame, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(26, 26, 34)}):Play()
+        task.spawn(callback)
+    end)
+end
+
+-- Вкладки (6 вкладок)
+local anomaliesPage  = createTab("Anomalies")
+local visualsPage    = createTab("Visuals")
+local movementPage   = createTab("Movement")
+local teleportsPage  = createTab("Teleports")
+local automationPage = createTab("Automation")
+local miscPage       = createTab("Misc & UI")
+
+-- ==================== 50 ANIMAL HOSPITAL (ANOMALIES) ФУНКЦИЙ ====================
+
+-- --- [TAB 1: ANOMALIES MAIN] ---
+
+-- 1. Highlight All Anomalies (ESP)
+local anomalyHighlights = {}
+AddToggle(anomaliesPage, "[1] Highlight All Anomalies (ESP)", false, function(state)
+    if state then
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if (obj:IsA("Model") or obj:IsA("BasePart")) and (obj.Name:lower():find("anomaly") or obj:FindFirstChild("Anomaly") or obj:GetAttribute("IsAnomaly")) then
+                local hl = Instance.new("Highlight")
+                hl.Name = "AnomalyHighlight"
+                hl.FillColor = Color3.fromRGB(255, 0, 50)
+                hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                hl.Parent = obj
+                table.insert(anomalyHighlights, hl)
+            end
+        end
+    else
+        for _, hl in ipairs(anomalyHighlights) do if hl then hl:Destroy() end end
+        anomalyHighlights = {}
+    end
+end)
+
+-- 2. Auto Report Anomaly
+local autoReportLoop = nil
+AddToggle(anomaliesPage, "[2] Auto Report Nearest Anomaly", false, function(state)
+    if state then
+        autoReportLoop = task.spawn(function()
+            while true do
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if obj.Name:lower():find("anomaly") and obj:FindFirstChildOfClass("ProximityPrompt") then
+                        fireproximityprompt(obj:FindFirstChildOfClass("ProximityPrompt"))
+                    end
+                end
+                task.wait(0.5)
+            end
+        end)
+    else
+        if autoReportLoop then task.cancel(autoReportLoop) end
+    end
+end)
+
+-- 3. Teleport to Closest Anomaly
+AddButton(anomaliesPage, "[3] TP to Next Anomaly", function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if (obj:IsA("BasePart") or obj:IsA("Model")) and obj.Name:lower():find("anomaly") then
+                local pos = obj:IsA("Model") and obj:GetPivot().Position or obj.Position
+                LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+                break
+            end
+        end
+    end
+end)
+
+-- 4. Anomaly Proximity Alarm
+local alarmLoop = nil
+AddToggle(anomaliesPage, "[4] Anomaly Proximity Alarm", false, function(state)
+    if state then
+        alarmLoop = task.spawn(function()
+            while true do
+                local found = false
+                if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    for _, obj in ipairs(Workspace:GetDescendants()) do
+                        if obj.Name:lower():find("anomaly") then
+                            local pos = obj:IsA("Model") and obj:GetPivot().Position or obj.Position
+                            if (LocalPlayer.Character.HumanoidRootPart.Position - pos).Magnitude < 20 then
+                                found = true
+                                break
+                            end
+                        end
+                    end
+                end
+                Title.Text = found and "<font color='#FF0033'>ANOMALY NEARBY!</font>" or "Thoriumlib <font color='#6C5CE7'>Anomalies</font>"
+                task.wait(0.3)
+            end
+        end)
+    else
+        if alarmLoop then task.cancel(alarmLoop) end
+        Title.Text = "Thoriumlib <font color='#6C5CE7'>Anomalies</font>"
+    end
+end)
+
+-- 5. Anomaly Counter Billboard
+local counterTag = nil
+AddToggle(anomaliesPage, "[5] Show Anomaly Count HUD", false, function(state)
+    if state then
+        counterTag = Instance.new("TextLabel")
+        counterTag.Size = UDim2.new(0, 200, 0, 30)
+        counterTag.Position = UDim2.new(0.5, -100, 0, 10)
+        counterTag.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+        counterTag.TextColor3 = Color3.fromRGB(255, 215, 0)
+        counterTag.Font = Enum.Font.GothamBold
+        counterTag.TextSize = 14
+        counterTag.Parent = ScreenGui
+        
+        task.spawn(function()
+            while counterTag and counterTag.Parent do
+                local count = 0
+                for _, v in ipairs(Workspace:GetDescendants()) do
+                    if v.Name:lower():find("anomaly") then count = count + 1 end
+                end
+                counterTag.Text = "Anomalies in Level: " .. count
+                task.wait(1)
+            end
+        end)
+    else
+        if counterTag then counterTag:Destroy() end
+    end
+end)
+
+-- 6. Client Remove Anomaly Obstacles
+AddButton(anomaliesPage, "[6] Clear Anomaly Objects (Client)", function()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name:lower():find("anomaly") then
+            obj:Destroy()
+        end
+    end
+end)
+
+-- 7. Camera Anomaly Auto Focus
+AddButton(anomaliesPage, "[7] Focus Camera on Nearest Anomaly", function()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name:lower():find("anomaly") then
+            local pos = obj:IsA("Model") and obj:GetPivot().Position or obj.Position
+            Workspace.CurrentCamera.CFrame = CFrame.lookAt(Workspace.CurrentCamera.CFrame.Position, pos)
+            break
+        end
+    end
+end)
+
+-- 8. Announce Anomalies in Chat
+AddButton(anomaliesPage, "[8] Announce Anomalies in Chat", function()
+    local count = 0
+    for _, v in ipairs(Workspace:GetDescendants()) do
+        if v.Name:lower():find("anomaly") then count = count + 1 end
+    end
+    game:GetService("ReplicatedStorage"):FindFirstChild("DefaultChatSystemChatEvents"):FindFirstChild("SayMessageRequest"):FireServer("Found " .. count .. " anomalies in room!", "All")
+end)
+
+-- 9. Anomaly Hitbox Extender
+AddSlider(anomaliesPage, "[9] Anomaly Hitbox Extender", 2, 25, 2, function(val)
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name:lower():find("anomaly") and obj:IsA("BasePart") then
+            obj.Size = Vector3.new(val, val, val)
+            obj.Transparency = 0.5
+        end
+    end
+end)
+
+
+-- --- [TAB 2: VISUALS] ---
+
+-- 10. Player & Monster ESP
+local entityHighlights = {}
+AddToggle(visualsPage, "[10] Player & Entity ESP", false, function(state)
+    if state then
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and plr.Character then
+                local hl = Instance.new("Highlight")
+                hl.Name = "PlayerESP"
+                hl.FillColor = Color3.fromRGB(0, 150, 255)
+                hl.Parent = plr.Character
+                table.insert(entityHighlights, hl)
+            end
+        end
+    else
+        for _, hl in ipairs(entityHighlights) do if hl then hl:Destroy() end end
+        entityHighlights = {}
+    end
+end)
+
+-- 11. Fullbright (No Darkness)
+local originalAmbient = Lighting.Ambient
+AddToggle(visualsPage, "[11] Fullbright (No Darkness)", false, function(state)
+    Lighting.Ambient = state and Color3.fromRGB(255, 255, 255) or originalAmbient
+    Lighting.Brightness = state and 2 or 1
+    Lighting.GlobalShadows = not state
+end)
+
+-- 12. Wall X-Ray
+AddToggle(visualsPage, "[12] Wall X-Ray (Transparent)", false, function(state)
+    for _, part in ipairs(Workspace:GetDescendants()) do
+        if part:IsA("BasePart") and not part.Parent:FindFirstChild("Humanoid") then
+            part.LocalTransparencyModifier = state and 0.5 or 0
+        end
+    end
+end)
+
+-- 13. Remove Fog & Blur Effects
+local origFogEnd = Lighting.FogEnd
+AddToggle(visualsPage, "[13] No Fog & Remove Blur", false, function(state)
+    Lighting.FogEnd = state and 9e9 or origFogEnd
+    for _, v in ipairs(Lighting:GetChildren()) do
+        if v:IsA("BlurEffect") or v:IsA("Atmosphere") then
+            v.Enabled = not state
+        end
+    end
+end)
+
+-- 14. Room Label ESP
+local roomTags = {}
+AddToggle(visualsPage, "[14] Room Name Tags ESP", false, function(state)
+    if state then
+        for _, room in ipairs(Workspace:GetDescendants()) do
+            if room.Name:lower():find("room") or room.Name:lower():find("ward") then
+                local bb = Instance.new("BillboardGui")
+                bb.Size = UDim2.new(0, 100, 0, 30)
+                bb.AlwaysOnTop = true
+                bb.Adornee = room:IsA("Model") and room:GetPivot() or room
+                bb.Parent = room
+                local txt = Instance.new("TextLabel")
+                txt.Size = UDim2.new(1,0,1,0)
+                txt.BackgroundTransparency = 1
+                txt.Text = room.Name
+                txt.TextColor3 = Color3.fromRGB(255, 255, 255)
+                txt.Parent = bb
+                table.insert(roomTags, bb)
+            end
+        end
+    else
+        for _, tag in ipairs(roomTags) do if tag then tag:Destroy() end end
+        roomTags = {}
+    end
+end)
+
+-- 15. Line Tracer to Anomalies
+local tracerAdornment = nil
+local tracerConn = nil
+AddToggle(visualsPage, "[15] Tracer to Nearest Anomaly", false, function(state)
+    if state then
+        tracerAdornment = Instance.new("LineHandleAdornment")
+        tracerAdornment.Color3 = Color3.fromRGB(255, 0, 0)
+        tracerAdornment.Thickness = 3
+        tracerAdornment.AlwaysOnTop = true
+        tracerAdornment.Adornee = Workspace
+
+        tracerConn = RunService.RenderStepped:Connect(function()
+            local targetPos = nil
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if obj.Name:lower():find("anomaly") then
+                        targetPos = obj:IsA("Model") and obj:GetPivot().Position or obj.Position
+                        break
+                    end
+                end
+                if targetPos then
+                    local myPos = LocalPlayer.Character.HumanoidRootPart.Position
+                    tracerAdornment.Parent = Workspace
+                    tracerAdornment.CFrame = CFrame.lookAt(myPos, targetPos)
+                    tracerAdornment.Length = (targetPos - myPos).Magnitude
+                else
+                    tracerAdornment.Length = 0
+                end
+            end
+        end)
+    else
+        if tracerConn then tracerConn:Disconnect() end
+        if tracerAdornment then tracerAdornment:Destroy() end
+    end
+end)
+
+-- 16. Screen Center Crosshair
+local crosshairFrame = nil
+AddToggle(visualsPage, "[16] Custom Crosshair Dot", false, function(state)
+    if state then
+        if not crosshairFrame then
+            crosshairFrame = Instance.new("Frame")
+            crosshairFrame.Size = UDim2.new(0, 6, 0, 6)
+            crosshairFrame.Position = UDim2.new(0.5, -3, 0.5, -3)
+            crosshairFrame.BackgroundColor3 = Color3.fromRGB(108, 92, 231)
+            crosshairFrame.BorderSizePixel = 0
+            crosshairFrame.Parent = ScreenGui
+            local crCorner = Instance.new("UICorner")
+            crCorner.CornerRadius = UDim.new(1, 0)
+            crCorner.Parent = crosshairFrame
+        end
+        crosshairFrame.Visible = true
+    else
+        if crosshairFrame then crosshairFrame.Visible = false end
+    end
+end)
+
+-- 17. Night Vision Green Filter
+AddToggle(visualsPage, "[17] Night Vision Mode", false, function(state)
+    Lighting.Ambient = state and Color3.fromRGB(0, 255, 100) or originalAmbient
+end)
+
+-- 18. Rainbow Character Glow
+local rainbowLoop = nil
+AddToggle(visualsPage, "[18] Rainbow Character Glow", false, function(state)
+    if state then
+        rainbowLoop = task.spawn(function()
+            local hue = 0
+            while true do
+                hue = (hue + 0.01) % 1
+                if LocalPlayer.Character then
+                    for _, p in ipairs(LocalPlayer.Character:GetChildren()) do
+                        if p:IsA("BasePart") then p.Color = Color3.fromHSV(hue, 1, 1) end
+                    end
+                end
+                task.wait(0.03)
+            end
+        end)
+    else
+        if rainbowLoop then task.cancel(rainbowLoop) end
+    end
+end)
+
+
+-- --- [TAB 3: MOVEMENT] ---
+
+local currentWalkSpeed = 16
+local currentJumpPower = 50
+
+RunService.RenderStepped:Connect(function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum.WalkSpeed ~= currentWalkSpeed then hum.WalkSpeed = currentWalkSpeed end
+        if hum.JumpPower ~= currentJumpPower then hum.UseJumpPower = true hum.JumpPower = currentJumpPower end
+    end
+end)
+
+-- 19. Walk Speed Slider
+AddSlider(movementPage, "[19] Walk Speed", 16, 120, 16, function(val)
+    currentWalkSpeed = val
+end)
+
+-- 20. Jump Power Slider
+AddSlider(movementPage, "[20] Jump Power", 50, 250, 50, function(val)
+    currentJumpPower = val
+end)
+
+-- 21. Fly Mode
+local flying = false
+local flySpeed = 60
+AddToggle(movementPage, "[21] Fly Mode", false, function(state)
+    flying = state
+    if flying then
+        task.spawn(function()
+            while flying do
+                if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+                    local hrp = LocalPlayer.Character.HumanoidRootPart
+                    local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+                    hum.PlatformStand = true
+
+                    local cam = Workspace.CurrentCamera
+                    local moveDir = Vector3.zero
+
+                    if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += cam.CFrame.LookVector end
+                    if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= cam.CFrame.LookVector end
+                    if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir -= cam.CFrame.RightVector end
+                    if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += cam.CFrame.RightVector end
+                    if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += Vector3.new(0, 1, 0) end
+                    if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir -= Vector3.new(0, 1, 0) end
+
+                    if moveDir.Magnitude > 0 then
+                        hrp.AssemblyLinearVelocity = moveDir.Unit * flySpeed
+                    else
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                    end
+                end
+                task.wait()
+            end
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+                LocalPlayer.Character:FindFirstChildOfClass("Humanoid").PlatformStand = false
+            end
+        end)
+    else
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+            LocalPlayer.Character:FindFirstChildOfClass("Humanoid").PlatformStand = false
+        end
+    end
+end)
+
+-- 22. Noclip
+local noclip = false
+local noclipConn = nil
+AddToggle(movementPage, "[22] Noclip (Walk Through Walls)", false, function(state)
+    noclip = state
+    if noclip then
+        noclipConn = RunService.Stepped:Connect(function()
+            if noclip and LocalPlayer.Character then
+                for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then part.CanCollide = false end
+                end
+            end
+        end)
+    else
+        if noclipConn then noclipConn:Disconnect() end
+    end
+end)
+
+-- 23. Infinite Jump
+local infJumpConnection = nil
+AddToggle(movementPage, "[23] Infinite Jump", false, function(state)
+    if state then
+        infJumpConnection = UserInputService.JumpRequest:Connect(function()
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+                LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+            end
+        end)
+    else
+        if infJumpConnection then infJumpConnection:Disconnect() end
+    end
+end)
+
+-- 24. Bunny Hop
+local bhopConnection = nil
+AddToggle(movementPage, "[24] Bunny Hop", false, function(state)
+    if state then
+        bhopConnection = RunService.RenderStepped:Connect(function()
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+                if LocalPlayer.Character.Humanoid.FloorMaterial ~= Enum.Material.Air then
+                    LocalPlayer.Character.Humanoid:ChangeState("Jumping")
+                end
+            end
+        end)
+    else
+        if bhopConnection then bhopConnection:Disconnect() end
+    end
+end)
+
+-- 25. Low Gravity Mode
+local originalGravity = Workspace.Gravity
+AddToggle(movementPage, "[25] Low Gravity (Moon Jump)", false, function(state)
+    Workspace.Gravity = state and 35 or originalGravity
+end)
+
+-- 26. Spinbot
+local spinConnection = nil
+AddToggle(movementPage, "[26] Spinbot", false, function(state)
+    if state then
+        spinConnection = RunService.RenderStepped:Connect(function()
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                LocalPlayer.Character.HumanoidRootPart.CFrame *= CFrame.Angles(0, math.rad(30), 0)
+            end
+        end)
+    else
+        if spinConnection then spinConnection:Disconnect() end
+    end
+end)
+
+-- 27. Ghost Mode (Semi Transparency)
+AddToggle(movementPage, "[27] Ghost Mode (Semi-Invis)", false, function(state)
+    if LocalPlayer.Character then
+        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                part.Transparency = state and 0.7 or 0
+            end
+        end
+    end
+end)
+
+
+-- --- [TAB 4: TELEPORTS] ---
+
+-- 28. Click TP (Ctrl + Click)
+local clickTpConnection = nil
+AddToggle(teleportsPage, "[28] Click TP (Ctrl + Click)", false, function(state)
+    if state then
+        clickTpConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+            if not gameProcessed and input.UserInputType == Enum.UserInputType.MouseButton1 and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+                if Mouse and Mouse.Hit and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(Mouse.Hit.Position + Vector3.new(0, 3, 0))
+                end
+            end
+        end)
+    else
+        if clickTpConnection then clickTpConnection:Disconnect() end
+    end
+end)
+
+-- 29. Teleport to Spawn / Lobby
+AddButton(teleportsPage, "[29] TP to Spawn / Lobby", function()
+    local spawnLoc = Workspace:FindFirstChild("SpawnLocation", true)
+    if spawnLoc and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = spawnLoc.CFrame + Vector3.new(0, 4, 0)
+    end
+end)
+
+-- 30. TP Above Map (Safezone)
+AddButton(teleportsPage, "[30] TP Above Map (Roof)", function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = LocalPlayer.Character.HumanoidRootPart.CFrame + Vector3.new(0, 60, 0)
+    end
+end)
+
+-- 31. TP to Security / Camera Room
+AddButton(teleportsPage, "[31] TP to Security Room", function()
+    local secRoom = Workspace:FindFirstChild("Security", true) or Workspace:FindFirstChild("CameraRoom", true)
+    if secRoom and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = secRoom:GetPivot()
+    end
+end)
+
+-- 32. TP to Main Hallway
+AddButton(teleportsPage, "[32] TP to Main Hallway", function()
+    local hall = Workspace:FindFirstChild("Hallway", true) or Workspace:FindFirstChild("Corridor", true)
+    if hall and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = hall:GetPivot()
+    end
+end)
+
+-- 33. TP to Patient Wards
+AddButton(teleportsPage, "[33] TP to Patient Wards", function()
+    local ward = Workspace:FindFirstChild("Ward", true) or Workspace:FindFirstChild("PatientRoom", true)
+    if ward and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = ward:GetPivot()
+    end
+end)
+
+-- 34. TP to Operating Room
+AddButton(teleportsPage, "[34] TP to Operating Room", function()
+    local op = Workspace:FindFirstChild("OperatingRoom", true) or Workspace:FindFirstChild("Surgery", true)
+    if op and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = op:GetPivot()
+    end
+end)
+
+-- 35. Save & Load Custom Waypoint
+local savedCFrame = nil
+AddButton(teleportsPage, "[35] Save Waypoint", function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        savedCFrame = LocalPlayer.Character.HumanoidRootPart.CFrame
+    end
+end)
+
+
+-- --- [TAB 5: AUTOMATION & WORLD] ---
+
+-- 36. FPS Booster (Low Graphics)
+AddButton(automationPage, "[36] FPS Booster (Low Graphics)", function()
+    for _, v in ipairs(Workspace:GetDescendants()) do
+        if v:IsA("BasePart") then
+            v.Material = Enum.Material.SmoothPlastic
+        elseif v:IsA("Decal") or v:IsA("Texture") then
+            v:Destroy()
+        elseif v:IsA("ParticleEmitter") or v:IsA("Smoke") or v:IsA("Fire") then
+            v.Enabled = false
+        end
+    end
+    Lighting.GlobalShadows = false
+end)
+
+-- 37. Mute Ambient Sound FX
+local muteLoop = nil
+AddToggle(automationPage, "[37] Mute Horror Sounds FX", false, function(state)
+    if state then
+        muteLoop = RunService.RenderStepped:Connect(function()
+            for _, sound in ipairs(Workspace:GetDescendants()) do
+                if sound:IsA("Sound") then sound.Volume = 0 end
+            end
+        end)
+    else
+        if muteLoop then muteLoop:Disconnect() end
+    end
+end)
+
+-- 38. Auto Clicker
+local autoClickerLoop = nil
+AddToggle(automationPage, "[38] Auto Clicker", false, function(state)
+    if state then
+        autoClickerLoop = task.spawn(function()
+            while true do
+                mouse1click()
+                task.wait(0.02)
+            end
+        end)
+    else
+        if autoClickerLoop then task.cancel(autoClickerLoop) end
+    end
+end)
+
+-- 39. Anti-AFK Kick Protection
+local antiAfkConnection = nil
+AddToggle(automationPage, "[39] Anti-AFK Protection", false, function(state)
+    if state then
+        antiAfkConnection = LocalPlayer.Idled:Connect(function()
+            VirtualUser:Button2Down(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+            task.wait(1)
+            VirtualUser:Button2Up(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+        end)
+    else
+        if antiAfkConnection then antiAfkConnection:Disconnect() end
+    end
+end)
+
+-- 40. Auto Rejoin on Error
+local autoRejoinConn = nil
+AddToggle(automationPage, "[40] Auto Rejoin on Error", false, function(state)
+    if state then
+        autoRejoinConn = game:GetService("CoreGui").RobloxPromptGui.promptOverlay.ChildAdded:Connect(function(child)
+            if child.Name == "ErrorPrompt" then
+                TeleportService:Teleport(game.PlaceId, LocalPlayer)
+            end
+        end)
+    else
+        if autoRejoinConn then autoRejoinConn:Disconnect() end
+    end
+end)
+
+-- 41. Instant Proximity Prompts
+AddToggle(automationPage, "[41] Instant Hold Prompts", false, function(state)
+    for _, prompt in ipairs(Workspace:GetDescendants()) do
+        if prompt:IsA("ProximityPrompt") then
+            prompt.HoldDuration = state and 0 or 0.5
+        end
+    end
+end)
+
+-- 42. Disable Jumpscares UI
+AddButton(automationPage, "[42] Remove Jumpscare Guis", function()
+    if LocalPlayer:FindFirstChild("PlayerGui") then
+        for _, gui in ipairs(LocalPlayer.PlayerGui:GetChildren()) do
+            if gui.Name:lower():find("scare") or gui.Name:lower():find("jumpscare") then
+                gui:Destroy()
+            end
+        end
+    end
+end)
+
+-- 43. Lock Camera View Angle
+AddToggle(automationPage, "[43] Lock Camera Angle Fixed", false, function(state)
+    Workspace.CurrentCamera.CameraType = state and Enum.CameraType.Scriptable or Enum.CameraType.Custom
+end)
+
+
+-- --- [TAB 6: MISC & UI SETTINGS] ---
+
+-- 44. Camera Field of View Slider
+AddSlider(miscPage, "[44] Camera Field of View", 70, 120, 70, function(val)
+    Workspace.CurrentCamera.FieldOfView = val
+end)
+
+-- 45. Max Camera Zoom Distance
+AddSlider(miscPage, "[45] Max Camera Zoom", 12.8, 300, 12.8, function(val)
+    LocalPlayer.CameraMaxZoomDistance = val
+end)
+
+-- 46. Copy Server Job ID
+AddButton(miscPage, "[46] Copy Job ID to Clipboard", function()
+    if setclipboard then setclipboard(tostring(game.JobId)) end
+end)
+
+-- 47. Server Hop
+AddButton(miscPage, "[47] Server Hop", function()
+    local api = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+    local success, result = pcall(function() return HttpService:JSONDecode(game:HttpGet(api)) end)
+    if success and result and result.data then
+        for _, server in ipairs(result.data) do
+            if server.playing < server.maxPlayers and server.id ~= game.JobId then
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, server.id, LocalPlayer)
+                break
+            end
+        end
+    end
+end)
+
+-- 48. Frame Transparency Slider
+AddSlider(miscPage, "[48] Frame Transparency", 0, 80, 0, function(val)
+    local alpha = val / 100
+    MainFrame.BackgroundTransparency = alpha
+    Sidebar.BackgroundTransparency = alpha
+end)
+
+-- 49. Reset Window Position
+AddButton(miscPage, "[49] Reset Window Position", function()
+    MainFrame.Position = UDim2.new(0.5, -340, 0.5, -220)
+end)
+
+-- 50. Custom Chat Spammer
+local spammerLoop = nil
+AddToggle(miscPage, "[50] Chat Spammer (ThoriumLib)", false, function(state)
+    if state then
+        spammerLoop = task.spawn(function()
+            while true do
+                game:GetService("ReplicatedStorage"):FindFirstChild("DefaultChatSystemChatEvents"):FindFirstChild("SayMessageRequest"):FireServer("ThoriumLib Anomalies Edition strictly on top!", "All")
+                task.wait(3)
+            end
+        end)
+    else
+        if spammerLoop then task.cancel(spammerLoop) end
+    end
+end)
